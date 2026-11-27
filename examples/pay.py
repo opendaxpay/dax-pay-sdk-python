@@ -45,7 +45,7 @@ def main() -> None:
         print(f"下单失败: {error}")
         return
 
-    # 支付参数体：二维码链接 (code_url) / 调起参数 (pay_info) / 跳转 URL (redirect_url)
+    # 支付参数体类型见 payBodyType：link / jsapi / from / identifier / qr_code / json / stripe_checkout / stripe_intent
     print(f"下单成功: orderNo={result.get('data', {}).get('orderNo')}")
     print(f"支付参数体: {result.get('data', {}).get('payBody')}")
 

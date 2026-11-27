@@ -21,7 +21,6 @@ from daxpay_open_sdk.models import (
     AllocSyncParam,
     CloseParam,
     DaxResult,
-    GatewayOrderQueryParam,
     GatewayPrePayParam,
     PayParam,
     PayQueryParam,
@@ -132,6 +131,9 @@ class DaxPayClient:
     ) -> DaxResult:
         """通用执行入口
 
+        请求签名默认新口径（HTTP方法大写 + "\\n" + 请求路径 + "\\n" + 旧待签串），
+        Config.use_legacy_sign=True 可回退旧口径；响应验签始终旧口径。
+
         :param path: 接口路径，如 `/unipay/pay`
         :param param: 业务参数（键名即报文键名）
         :param throw_on_biz_error: False 时非 0 业务码不抛异常而是原样返回 DaxResult
@@ -150,8 +152,14 @@ class DaxPayClient:
         request_param.setdefault("nonceStr", secrets.token_hex(16))
 
         # 走 JSON 签名路径：序列化 → 对 JSON 签名 → 注入 sign → 重新序列化发送
+        # 请求签名新口径：HTTP方法大写 + "\n" + 请求路径 + "\n" + 旧待签串（平台过渡期双轨兼容）；
+        # Config.use_legacy_sign=True 时回退旧口径（只签请求体）
         json_for_sign = json.dumps(request_param, ensure_ascii=False)
-        sign_str = build_sign_str(json_for_sign)
+        sign_str = (
+            build_sign_str(json_for_sign)
+            if self._config.use_legacy_sign
+            else build_sign_str(json_for_sign, "POST", path)
+        )
         request_param["sign"] = rsa_sign(sign_str, self._config.private_key)
         body_text = json.dumps(request_param, ensure_ascii=False)
         if self._on_request is not None:
@@ -200,16 +208,23 @@ class DaxPayClient:
         return self.execute("/unipay/pay", dict(param))
 
     def close(self, param: CloseParam) -> DaxResult:
-        """关闭/撤销订单 — POST /unipay/close（响应 data 为 null，凭 code == 0 判断成功）"""
-        return self.execute("/unipay/close", dict(param))
+        """关闭/撤销订单 — POST /unipay/pay/close（响应 data 为 null，凭 code == 0 判断成功）
+
+        useCancel 缺省 False 且**恒定携带**：平台按「反序列化 → 重新序列化」构造待签串。
+        后端已改包装 Boolean（null 时该字段不参与待签串，兼容旧版非包装实现），
+        SDK 恒定传 False，服务端两代实现均可通过。
+        """
+        request_param = dict(param)
+        request_param.setdefault("useCancel", False)
+        return self.execute("/unipay/pay/close", request_param)
 
     def query_pay_order(self, param: PayQueryParam) -> DaxResult:
-        """查询支付订单 — POST /unipay/query/pay-order（仅查本地单，不调通道）"""
-        return self.execute("/unipay/query/pay-order", dict(param))
+        """查询支付订单 — POST /unipay/pay/query（普通单与网关单共用，出参 tradeType 区分；仅查本地单）"""
+        return self.execute("/unipay/pay/query", dict(param))
 
     def sync_pay_order(self, param: PaySyncParam) -> DaxResult:
-        """支付订单同步 — POST /unipay/sync/order/pay（主动拉通道最新状态并回写本地，回调丢失的兜底补偿）"""
-        return self.execute("/unipay/sync/order/pay", dict(param))
+        """支付订单同步 — POST /unipay/pay/sync（主动拉通道最新状态并回写本地，回调丢失的兜底补偿）"""
+        return self.execute("/unipay/pay/sync", dict(param))
 
     # ==================================================================
     # 退款族
@@ -220,12 +235,12 @@ class DaxPayClient:
         return self.execute("/unipay/refund", dict(param))
 
     def query_refund_order(self, param: RefundQueryParam) -> DaxResult:
-        """查询退款订单 — POST /unipay/query/refund-order（仅查本地单，不调通道）"""
-        return self.execute("/unipay/query/refund-order", dict(param))
+        """查询退款订单 — POST /unipay/refund/query（仅查本地单，不调通道）"""
+        return self.execute("/unipay/refund/query", dict(param))
 
     def sync_refund_order(self, param: RefundSyncParam) -> DaxResult:
-        """退款订单同步 — POST /unipay/sync/order/refund"""
-        return self.execute("/unipay/sync/order/refund", dict(param))
+        """退款订单同步 — POST /unipay/refund/sync"""
+        return self.execute("/unipay/refund/sync", dict(param))
 
     # ==================================================================
     # 转账族
@@ -236,12 +251,12 @@ class DaxPayClient:
         return self.execute("/unipay/transfer", dict(param))
 
     def query_transfer_order(self, param: TransferQueryParam) -> DaxResult:
-        """查询转账订单 — POST /unipay/query/transfer-order（仅查本地单，不调通道）"""
-        return self.execute("/unipay/query/transfer-order", dict(param))
+        """查询转账订单 — POST /unipay/transfer/query（仅查本地单，不调通道）"""
+        return self.execute("/unipay/transfer/query", dict(param))
 
     def sync_transfer_order(self, param: TransferSyncParam) -> DaxResult:
-        """转账订单同步 — POST /unipay/sync/order/transfer"""
-        return self.execute("/unipay/sync/order/transfer", dict(param))
+        """转账订单同步 — POST /unipay/transfer/sync"""
+        return self.execute("/unipay/transfer/sync", dict(param))
 
     # ==================================================================
     # 分账族
@@ -264,12 +279,12 @@ class DaxPayClient:
     # ==================================================================
 
     def gateway_pre_pay(self, param: GatewayPrePayParam) -> DaxResult:
-        """网关预下单 — POST /unipay/gateway/pre-pay（返回收银台跳转地址 h5Url / miniUrl）"""
-        return self.execute("/unipay/gateway/pre-pay", dict(param))
+        """网关预下单 — POST /unipay/pay/pre（返回收银台跳转地址 h5Url / miniUrl）
 
-    def gateway_query(self, param: GatewayOrderQueryParam) -> DaxResult:
-        """网关订单查询 — POST /unipay/gateway/query"""
-        return self.execute("/unipay/gateway/query", dict(param))
+        网关单查询/同步已并入 [query_pay_order][daxpay_open_sdk.client.DaxPayClient.query_pay_order] /
+        [sync_pay_order][daxpay_open_sdk.client.DaxPayClient.sync_pay_order]（出参 tradeType=gateway）。
+        """
+        return self.execute("/unipay/pay/pre", dict(param))
 
     # ==================================================================
     # 探针与回调

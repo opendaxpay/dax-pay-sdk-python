@@ -110,9 +110,10 @@ class NormalPayResult(TypedDict, total=False):
     bizOrderNo: str  # 商户订单号
     orderNo: str  # 平台业务单号
     tradeNo: str  # 资金交易号
-    status: str  # 资金态: init / processing / success / fail / close / cancel
+    status: str  # 支付状态（对外统一枚举）: wait / progress / success / fail / close / cancel / timeout
+    fundStatus: str  # 资金态原始编码（排查用）: init / processing / success / fail / close / cancel
     payBody: str  # 支付参数体（二维码链接 / 调起参数 / 跳转 URL）
-    payBodyType: str  # code_url / pay_info / redirect_url
+    payBodyType: str  # 支付参数体类型: link / jsapi / from / identifier / qr_code / json / stripe_checkout / stripe_intent
 
 
 # 契约后端类名为 NormalPayResult，保留 PayResult 作为历史别名
@@ -124,35 +125,45 @@ class CloseParam(CommonParam, total=False):
 
     orderNo: str  # 二选一，平台支付订单号(tradeNo)或网关订单号（优先）
     bizOrderNo: str  # 二选一，商户订单号
-    useCancel: bool  # 是否使用撤销方式（部分通道支持，不支持则忽略）
+    # 是否使用撤销方式（部分通道支持，不支持则忽略）；缺省 False 且由 close() 恒定携带：
+    # 后端已改包装 Boolean（null 时该字段不参与待签串，兼容旧版非包装实现），
+    # SDK 恒定传 False，服务端两代实现均可通过
+    useCancel: bool
 
 
 class PayQueryParam(CommonParam, total=False):
-    """查询支付订单请求参数（契约 6.4 节）"""
+    """查询支付订单请求参数（契约 6.4 节；orderNo / bizOrderNo / outOrderNo 至少一个，优先 orderNo）"""
 
-    orderNo: str  # 二选一，订单号（优先）
-    bizOrderNo: str  # 二选一，商户订单号
+    orderNo: str  # 平台单号（资金交易号 tradeNo 优先，兼容平台业务单号 orderNo）
+    bizOrderNo: str  # 商户订单号
+    outOrderNo: str  # 通道系统交易号（可选）
 
 
 class PayOrderResult(TypedDict, total=False):
-    """支付订单查询结果（契约 6.4 节）"""
+    """支付订单查询结果（契约 6.4 节；普通单与网关单共用，tradeType 区分）"""
 
     bizOrderNo: str  # 商户订单号
     orderNo: str  # 平台业务单号
     tradeNo: str  # 资金交易号
+    tradeType: str  # 交易形态: normal-普通支付 / gateway-网关支付
+    gatewayType: str  # 网关支付类型（仅网关单）: cashier-统一收银台 / aggregate-聚合扫码
     outOrderNo: str  # 通道系统交易号
     title: str
     description: str
     channel: str  # 支付通道
     method: str  # 支付方式
+    product: str  # 支付产品
     limitPay: str  # 限制用户支付类型
     amount: int  # 金额（分）
     currency: str  # 币种 ISO 4217（如 cny/usd，缺省 cny）
     realAmount: int  # 实收金额（分）
     refundableBalance: int  # 可退款余额（分）
-    status: str  # 支付状态
+    status: str  # 支付状态（对外统一枚举）: wait / progress / success / fail / close / cancel / timeout
+    fundStatus: str  # 资金态原始编码（排查用）: init / processing / success / fail / close / cancel
+    containerStatus: str  # 容器业务态原始编码（普通单 NormalPayOrderStatusEnum / 网关单 GatewayOrderStatusEnum）
     refundStatus: str  # 退款状态
     provider: str  # 支付渠道（微信/支付宝/银联）
+    createTime: str  # 创建时间（北京时间）
     payTime: str  # 支付时间（北京时间）
     closeTime: str  # 关闭时间（北京时间）
     expiredTime: str  # 过期时间（北京时间）
@@ -160,13 +171,17 @@ class PayOrderResult(TypedDict, total=False):
     storeNo: str  # 门店号
     buyerId: str  # 付款用户 ID
     attach: str  # 商户扩展参数（原样返回）
+    returnUrl: str  # 网关回跳地址（仅网关单）
     errorMsg: str  # 错误信息
 
 
 class PaySyncParam(CommonParam, total=False):
-    """支付订单同步参数（契约 6.11 节；orderNo / bizOrderNo / outOrderNo 至少一个）"""
+    """支付订单同步参数（契约 6.11 节；orderNo / bizOrderNo / outOrderNo 至少一个）
 
-    orderNo: str  # 平台业务单号
+    orderNo 资金交易号优先、兼容平台业务单号；普通单与网关单均可同步。
+    """
+
+    orderNo: str  # 平台单号（资金交易号 tradeNo 优先，兼容平台业务单号 orderNo）
     bizOrderNo: str  # 商户订单号
     outOrderNo: str  # 通道系统交易号
 
@@ -399,21 +414,31 @@ class AllocSyncParam(CommonParam, total=False):
 
 
 class SyncResult(TypedDict, total=False):
-    """订单同步结果（四个同步接口形状统一）"""
+    """订单同步结果（退款/分账/转账同步共用形状）"""
 
     orderStatus: str  # 同步后的订单状态
     adjust: bool  # 本次同步是否订正了本地状态（true = 本地状态被通道结果修正）
 
 
-# 四个同步接口结果结构一致，按接口名分别导出便于类型标注
-PaySyncResult = SyncResult
+class PaySyncResult(SyncResult, total=False):
+    """支付订单同步结果（额外返回定位后的单号，便于商户核对；普通单与网关单共用）"""
+
+    orderNo: str  # 平台业务单号
+    tradeNo: str  # 资金交易号
+    bizOrderNo: str  # 商户订单号
+    tradeType: str  # 交易形态: normal-普通支付 / gateway-网关支付
+    orderStatus: str  # 同步后的支付订单状态（对外统一枚举）: wait / progress / success / fail / close / cancel / timeout
+    fundStatus: str  # 资金态原始编码（排查用）: init / processing / success / fail / close / cancel
+
+
+# 其余三个同步接口结果结构一致，按接口名分别导出便于类型标注
 RefundSyncResult = SyncResult
 AllocSyncResult = SyncResult
 TransferSyncResult = SyncResult
 
 
 # ======================================================================
-# 网关族（6.12 / 6.13）
+# 网关族（6.12；网关单查询/同步已并入支付查单/同步，出参 tradeType=gateway）
 # ======================================================================
 
 
@@ -428,7 +453,7 @@ class GatewayPrePayParam(CommonParam, total=False):
     description: str  # 支付描述
     amount: int  # 必填，支付金额（分）
     currency: str  # 币种 ISO 4217，缺省 cny
-    gatewayPayType: str  # 网关支付类型：cashier（统一收银台）/ aggregate（聚合扫码一码多付）
+    gatewayPayType: str  # 网关支付类型（必填）：cashier（统一收银台）/ aggregate（聚合扫码一码多付）
     notifyUrl: str  # 异步通知地址
     returnUrl: str  # 同步跳转地址
     attach: str  # 商户扩展参数
@@ -449,42 +474,6 @@ class GatewayPrePayResult(TypedDict, total=False):
     h5Url: str  # H5 收银台跳转地址
     miniUrl: str  # 小程序收银台跳转地址
     expiredTime: str  # 过期时间
-
-
-class GatewayOrderQueryParam(CommonParam, total=False):
-    """网关订单查询请求参数（契约 6.13 节）
-
-    注意基类差异：本参数继承**平台公共参数** `PaymentCommonParam`（非商户公共参数），
-    `mchNo` / `appId` 是参数自身的可选字段，用于网关侧按应用定位订单（缺省由 SDK 注入）。
-    """
-
-    orderNo: str  # 二选一，平台网关单号
-    bizOrderNo: str  # 二选一，商户业务单号
-    appId: str  # 应用号
-    mchNo: str  # 商户号
-
-
-class GatewayOrderResult(TypedDict, total=False):
-    """网关订单查询结果（契约 6.13 节）"""
-
-    orderNo: str  # 平台网关单号
-    bizOrderNo: str  # 商户业务单号
-    gatewayType: str  # 网关支付类型
-    title: str  # 支付标题
-    description: str  # 支付描述
-    amount: int  # 金额（分）
-    currency: str  # 币种
-    status: str  # 订单状态
-    expiredTime: str  # 过期时间
-    payTime: str  # 支付时间
-    channel: str  # 支付通道
-    method: str  # 支付方式
-    product: str  # 支付产品编码
-    tradeNo: str  # 资金交易号
-    outOrderNo: str  # 通道系统交易号
-    fundStatus: str  # 资金状态
-    attach: str  # 商户扩展参数
-    returnUrl: str  # 同步跳转地址
 
 
 # ======================================================================
@@ -523,8 +512,6 @@ __all__ = [
     "CloseParam",
     "CommonParam",
     "DaxResult",
-    "GatewayOrderQueryParam",
-    "GatewayOrderResult",
     "GatewayPrePayParam",
     "GatewayPrePayResult",
     "GoodsDetail",

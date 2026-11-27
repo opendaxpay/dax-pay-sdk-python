@@ -1,7 +1,7 @@
 """DaxPay Open SDK for Python — 包根
 
 对齐 `_doc/design/sdk-contract.md` 第十节三件套：Config / DaxPayClient / SignUtil，
-请求与响应模型（15 个开放接口）见 [models][daxpay_open_sdk.models]。
+请求与响应模型（14 个开放接口）见 [models][daxpay_open_sdk.models]。
 """
 from daxpay_open_sdk.client import DaxPayClient, DaxPayObserver
 from daxpay_open_sdk.config import Config
@@ -18,8 +18,6 @@ from daxpay_open_sdk.models import (
     CloseParam,
     CommonParam,
     DaxResult,
-    GatewayOrderQueryParam,
-    GatewayOrderResult,
     GatewayPrePayParam,
     GatewayPrePayResult,
     GoodsDetail,
@@ -56,7 +54,7 @@ from daxpay_open_sdk.rsa import (
     validate_private_key_pem,
     validate_public_key_pem,
 )
-from daxpay_open_sdk.sign import build_sign_str
+from daxpay_open_sdk.sign import build_legacy_sign_str, build_sign_str
 
 __version__ = "1.0.0"
 
@@ -77,8 +75,6 @@ __all__ = [
     "DaxPayObserver",
     "DaxResult",
     "ErrorCode",
-    "GatewayOrderQueryParam",
-    "GatewayOrderResult",
     "GatewayPrePayParam",
     "GatewayPrePayResult",
     "GoodsDetail",
@@ -107,6 +103,7 @@ __all__ = [
     "TransferSyncParam",
     "TransferSyncResult",
     "build_sign_str",
+    "build_legacy_sign_str",
     "load_private_key",
     "load_public_key",
     "rsa_sign",

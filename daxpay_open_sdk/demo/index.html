@@ -293,7 +293,7 @@
     { key: 'infoContent', ph: '报备内容', type: 'String' }
   ];
 
-  // ===== 接口定义（15 个开放接口，按业务域分组） =====
+  // ===== 接口定义（14 个开放接口，按业务域分组） =====
   // 字段元数据同时驱动三件事：表单渲染 / 请求体组装 / SDK 调用代码生成
   var INTERFACES = [
     {
@@ -329,15 +329,17 @@
       fields: [
         { key: 'orderNo', label: '平台订单号(tradeNo)', hint: '与商户订单号二选一，优先本字段' },
         { key: 'bizOrderNo', label: '商户订单号', gen: 'PAY_' },
-        { key: 'useCancel', label: '使用撤销方式', type: 'Boolean', bool: true, hint: '部分通道支持，不支持则忽略' }
+        { key: 'useCancel', label: '使用撤销方式', type: 'Boolean', bool: true, hint: '缺省 false（SDK 恒定携带），部分通道支持，不支持则忽略' }
       ]
     },
     {
       key: 'query-pay-order', group: '支付', name: '查支付单', action: '/demo/query-pay-order',
       paramClass: 'PayQueryParam', method: 'query_pay_order', resultClass: 'PayOrderResult',
+      hint: '普通单与网关单共用，出参 tradeType=normal/gateway',
       fields: [
-        { key: 'orderNo', label: '平台业务单号', hint: '与商户订单号二选一，优先本字段' },
-        { key: 'bizOrderNo', label: '商户订单号', gen: 'PAY_' }
+        { key: 'orderNo', label: '平台单号', hint: '资金交易号(tradeNo)优先，兼容平台业务单号(orderNo)' },
+        { key: 'bizOrderNo', label: '商户订单号', gen: 'PAY_' },
+        { key: 'outOrderNo', label: '通道系统交易号', hint: '可选，按通道订单号反查' }
       ]
     },
     {
@@ -468,17 +470,6 @@
         { key: 'goodsDetail', label: '商品明细', rows: GOODS_DETAIL, type: 'List<GoodsDetail>' }
       ]
     },
-    {
-      key: 'gateway-query', group: '网关', name: '网关查单', action: '/demo/gateway-query',
-      paramClass: 'GatewayOrderQueryParam', method: 'gateway_query', resultClass: 'GatewayOrderResult',
-      fields: [
-        { key: 'orderNo', label: '平台网关单号' },
-        { key: 'bizOrderNo', label: '商户业务单号', gen: 'GW_' },
-        { key: 'appId', label: '应用号', hint: '留空由 SDK 注入连接配置中的应用号' },
-        { key: 'mchNo', label: '商户号', hint: '留空由 SDK 注入连接配置中的商户号' }
-      ]
-    },
-
     {
       key: 'signed-ping', group: '自检', name: '签名自检探针', action: '/demo/signed-ping',
       paramClass: 'PingParam', method: 'signed_ping', resultClass: 'PingResult',

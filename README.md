@@ -8,8 +8,9 @@ DaxPay 开放支付平台 Python SDK，封装支付下单、关闭、退款、�
 
 - RSA 双向签名（SHA256withRSA，`cryptography` PKCS#1 v1.5），自动签名请求 / 验签响应与回调
 - 走 JSON 签名路径，与开源版后端 `reqTime`（北京时间字面量）契约对齐
-- 15 个开放接口：支付（下单/关单/查询/同步）、退款（退款/查询/同步）、转账（转账/查询/同步）、
-  分账（分账/查询/同步）、网关（预下单/查单）+ 回调链路自检探针 `ping()`
+- 14 个开放接口：支付（下单/关单/查询/同步）、退款（退款/查询/同步）、转账（转账/查询/同步）、
+  分账（分账/查询/同步）、网关（预下单；网关单查询/同步并入支付查单/同步，出参 `tradeType=gateway`）
+  + 回调链路自检探针 `ping()`
 - 异步回调验签（`verify_notice`）
 - 联调 Demo：单命令启动的本地调试页 + 模拟回调接收端点（见下）
 - 完整类型标注（`TypedDict` / `dataclass`）
@@ -78,7 +79,7 @@ python -m daxpay_open_sdk.demo --port=9795 # 覆盖端口
 
 | 页面区域 | 说明 |
 |---|---|
-| 左栏 | 15 个开放接口按业务域分组（支付 / 退款 / 转账 / 分账 / 网关） |
+| 左栏 | 14 个开放接口按业务域分组（支付 / 退款 / 转账 / 分账 / 网关） |
 | 中栏 | 字段表单（含嵌套列表、嵌套对象行编辑器）+ 发送按钮 + 结果回显 |
 | 右栏 | **随表单实时生成的 Python 调用代码**（可直接复制到项目里用） |
 | 底部 | 回调记录（页面轮询 `/demo/callbacks`） |
@@ -112,7 +113,7 @@ python -m daxpay_open_sdk.demo --port=9795 # 覆盖端口
 
 action 取值：`pay` `close` `query-pay-order` `sync-pay-order` `refund` `query-refund-order`
 `sync-refund-order` `transfer` `query-transfer-order` `sync-transfer-order` `alloc`
-`query-alloc-order` `sync-alloc-order` `gateway-pre-pay` `gateway-query`。
+`query-alloc-order` `sync-alloc-order` `gateway-pre-pay`（网关查单走 `query-pay-order`，出参 `tradeType=gateway`）。
 
 > 页面与五语言 SDK 联调 Demo 同源（Java 版端口 9799），路由与响应形状逐字对齐
 > `_doc/design/sdk-demo-contract.md`。
@@ -125,6 +126,40 @@ python -m unittest discover -s tests -t . -v
 
 黄金向量（`tests/test_golden_vector.py`）与后端签名契约同源断言，V1/V2/V3 三组向量要求签名串与
 RSA 签名值**字节级相等**（见 [`_doc/design/sdk-test-vectors.md`](https://gitee.com/dromara/dax-pay)）。
+
+## 迁移说明（旧版接入方升级）
+
+平台 unipay 接口已按业务族统一路径，网关查单能力并入支付查单。SDK 方法名基本不变，升级时注意：
+
+| 能力 | 旧路径 | 新路径 |
+|------|--------|--------|
+| 关闭/撤销 | `/unipay/close` | `/unipay/pay/close` |
+| 查询支付单 | `/unipay/query/pay-order` | `/unipay/pay/query` |
+| 查询退款单 | `/unipay/query/refund-order` | `/unipay/refund/query` |
+| 支付同步 | `/unipay/sync/order/pay` | `/unipay/pay/sync` |
+| 退款同步 | `/unipay/sync/order/refund` | `/unipay/refund/sync` |
+| 网关预下单 | `/unipay/gateway/pre-pay` | `/unipay/pay/pre` |
+| 网关查单 | `/unipay/gateway/query` | **已删除**，改用 `query_pay_order`（出参 `tradeType=gateway`） |
+| 查询转账单（Open 独有） | `/unipay/query/transfer-order` | `/unipay/transfer/query` |
+| 转账同步（Open 独有） | `/unipay/sync/order/transfer` | `/unipay/transfer/sync` |
+| 关单 `useCancel` | — | 恒传 `False`（后端已改包装 Boolean，两代服务端均兼容） |
+
+分账族路径不变（`/unipay/alloc`、`/unipay/query/alloc-order`、`/unipay/sync/order/alloc`）。
+
+> 上述新路径需平台后端已升级到统一 unipay 契约；仍在使用旧路径的平台请继续用上一版本 SDK
+> （`use_legacy_sign=True` 只回退签名口径，不改变请求路径）。
+
+其它契约变更：
+
+- **请求签名新口径**：待签串 = `HTTP方法大写 + "\n" + 请求路径 + "\n" + 旧待签串`，SDK 默认新口径；
+  对接旧版平台可 `Config(use_legacy_sign=True)` 回退。响应与回调验签仍为旧口径。
+- **关单 `useCancel`**：SDK 恒传 `False`（后端已改包装 `Boolean`，两代服务端均兼容；平台按重新序列化的报文验签，漏字段会验签失败）。
+- **查支付单**新增可选 `outOrderNo`（通道订单号）。
+- **出参模型**：支付下单补 `fundStatus`；查单补 `tradeType`/`gatewayType`/`product`/`fundStatus`/
+  `containerStatus`/`createTime`/`returnUrl`；支付同步补 `orderNo`/`tradeNo`/`bizOrderNo`/`tradeType`/`fundStatus`。
+  `status` 对外统一值域为 `wait|progress|success|fail|close|cancel|timeout`，`fundStatus` 为资金态原始编码。
+- **高频错误码**：`ErrorCode.DATA_NOT_EXIST`（10405 数据不存在）、`ErrorCode.TRADE_STATUS_ERROR`
+  （20044 交易状态错误，当前状态不允许该操作）。
 
 ## 接口文档
 

@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 
 def _format_scalar(value: Any) -> str:
@@ -48,12 +48,31 @@ def _flatten(prefix: str, value: Any, result: Dict[str, str]) -> None:
             _flatten(key if prefix == "" else f"{prefix}.{key}", item, result)
 
 
-def build_sign_str(json_str: str) -> str:
+def build_sign_str(
+    json_str: str,
+    http_method: Optional[str] = None,
+    request_path: Optional[str] = None,
+) -> str:
     """构造待签名字符串（复刻 JsonSignStrUtil#buildSignStr）
 
+    请求签名新口径：``HTTP方法大写 + "\\n" + 请求路径 + "\\n" + 旧待签串``。
+    传入 http_method 与 request_path 时返回新口径；任一为空则退化为旧口径（只签请求体）。
+    响应与回调验签仍走旧口径（平台响应签名只覆盖响应体），调用时不要传方法/路径。
+
     :param json_str: 已序列化的 JSON 字符串（原始报文，不要先反序列化为对象再回序列化）
-    :return: 扁平化 + 排序 + 排除 sign 后的 `k=v&k=v` 串
+    :param http_method: HTTP 方法（自动转大写）
+    :param request_path: 接口路径（不含 query 与反向代理前缀）
+    :return: 扁平化 + 排序 + 排除 sign 后的 `k=v&k=v` 串（新口径带方法/路径前缀）
     """
+    old_sign_str = build_legacy_sign_str(json_str)
+    # 方法与路径任一为空即退化旧口径
+    if not http_method or not http_method.strip() or not request_path or not request_path.strip():
+        return old_sign_str
+    return http_method.strip().upper() + "\n" + request_path + "\n" + old_sign_str
+
+
+def build_legacy_sign_str(json_str: str) -> str:
+    """构造旧口径待签串（只覆盖请求体），响应/回调验签与过渡期回退使用"""
     root = json.loads(json_str)
     flat: Dict[str, str] = {}
     _flatten("", root, flat)

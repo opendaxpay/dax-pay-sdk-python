@@ -48,7 +48,7 @@ def _signed_ping_action(client: DaxPayClient, param: Dict[str, Any]) -> None:
         raise DaxPayError(code, result.get("msg") or "")
 
 
-# action → SDK 调用映射表（15 个业务接口 + 签名自检探针，新增接口只需在此登记一行）
+# action → SDK 调用映射表（14 个业务接口 + 签名自检探针，新增接口只需在此登记一行）
 # Python SDK 的 param 就是 dict（TypedDict 仅编辑器提示），页面提交的参数可直传；
 # 值为方法名字符串时走 getattr 分发，特殊行为（探针非 0 码转错误路径）登记可调用对象
 ACTIONS: Dict[str, Union[str, Callable[[DaxPayClient, Dict[str, Any]], None]]] = {
@@ -69,9 +69,8 @@ ACTIONS: Dict[str, Union[str, Callable[[DaxPayClient, Dict[str, Any]], None]]] =
     "alloc": "alloc",
     "query-alloc-order": "query_alloc_order",
     "sync-alloc-order": "sync_alloc_order",
-    # 网关族
+    # 网关族（网关单查询/同步已并入支付查单/同步，出参 tradeType=gateway）
     "gateway-pre-pay": "gateway_pre_pay",
-    "gateway-query": "gateway_query",
     # 自检族：探针非 0 码在此转成异常，与其它接口的失败回显行为一致（完整诊断走 /demo/signed-ping）
     "signed-ping": _signed_ping_action,
 }
