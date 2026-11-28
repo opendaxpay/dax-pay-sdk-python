@@ -179,7 +179,7 @@
         </div>
         <button class="btn-plain" id="cbClear">清空</button>
       </div>
-      <div id="cbList"><div class="empty">暂无回调，发起支付/退款/转账/分账时将 notifyUrl 指向上方回调地址，平台通知会实时出现在这里</div></div>
+      <div id="cbList"><div class="empty">暂无回调，发起支付/退款/分账时将 notifyUrl 指向上方回调地址，平台通知会实时出现在这里</div></div>
     </div>
   </div>
 
@@ -324,6 +324,26 @@
       ]
     },
     {
+      key: 'gateway-pre-pay', group: '支付', name: '网关预下单', action: '/demo/gateway-pre-pay',
+      paramClass: 'GatewayPrePayParam', method: 'gateway_pre_pay', resultClass: 'GatewayPrePayResult',
+      fields: [
+        { key: 'bizOrderNo', label: '商户订单号', req: true, gen: 'GW_' },
+        { key: 'title', label: '支付标题', req: true, def: 'DaxPay 网关支付联调' },
+        { key: 'amount', label: '支付金额（分）', req: true, def: '100', type: 'Long', num: true },
+        { key: 'gatewayPayType', label: '网关支付类型', req: true, opts: GATEWAY_TYPES, hint: 'cashier=统一收银台；aggregate=聚合扫码一码多付' },
+        { key: 'notifyUrl', label: '异步通知地址', def: '@callbackBase/callback/pay' },
+        { key: 'allocation', label: '分账订单', type: 'Boolean', bool: true },
+        { key: 'description', label: '支付描述' },
+        { key: 'currency', label: '币种', hint: 'ISO 4217，缺省 cny' },
+        { key: 'returnUrl', label: '同步跳转地址' },
+        { key: 'storeNo', label: '门店编号' },
+        { key: 'attach', label: '商户扩展参数' },
+        { key: 'expiredTime', label: '过期时间', hint: 'GMT+8 yyyy-MM-dd HH:mm:ss' },
+        { key: 'extraParam', label: '支付扩展参数(JSON)', area: true },
+        { key: 'goodsDetail', label: '商品明细', rows: GOODS_DETAIL, type: 'List<GoodsDetail>' }
+      ]
+    },
+    {
       key: 'close', group: '支付', name: '关闭订单', action: '/demo/close',
       paramClass: 'CloseParam', method: 'close', resultClass: 'None',
       fields: [
@@ -380,8 +400,9 @@
       ]
     },
 
+    // 转账为实验性能力，暂不在演示页暴露入口（SDK 方法与 /demo/transfer 端点保留）
     {
-      key: 'transfer', group: '转账', name: '发起转账', action: '/demo/transfer',
+      key: 'transfer', group: '转账', name: '发起转账', hidden: true, action: '/demo/transfer',
       paramClass: 'TransferParam', method: 'transfer', resultClass: 'TransferResult',
       fields: [
         { key: 'channel', label: '转账通道', req: true, opts: TRANSFER_CHANNELS, hint: 'wechat / alipay / douyin' },
@@ -400,7 +421,7 @@
       ]
     },
     {
-      key: 'query-transfer-order', group: '转账', name: '查转账单', action: '/demo/query-transfer-order',
+      key: 'query-transfer-order', group: '转账', name: '查转账单', hidden: true, action: '/demo/query-transfer-order',
       paramClass: 'TransferQueryParam', method: 'query_transfer_order', resultClass: 'TransferOrderResult',
       fields: [
         { key: 'transferNo', label: '平台转账单号', hint: '单独可查' },
@@ -409,7 +430,7 @@
       ]
     },
     {
-      key: 'sync-transfer-order', group: '转账', name: '同步转账单', action: '/demo/sync-transfer-order',
+      key: 'sync-transfer-order', group: '转账', name: '同步转账单', hidden: true, action: '/demo/sync-transfer-order',
       paramClass: 'TransferSyncParam', method: 'sync_transfer_order', resultClass: 'TransferSyncResult',
       fields: [
         { key: 'transferNo', label: '平台转账单号' },
@@ -450,26 +471,6 @@
       ]
     },
 
-    {
-      key: 'gateway-pre-pay', group: '网关', name: '网关预下单', action: '/demo/gateway-pre-pay',
-      paramClass: 'GatewayPrePayParam', method: 'gateway_pre_pay', resultClass: 'GatewayPrePayResult',
-      fields: [
-        { key: 'bizOrderNo', label: '商户订单号', req: true, gen: 'GW_' },
-        { key: 'title', label: '支付标题', req: true, def: 'DaxPay 网关支付联调' },
-        { key: 'amount', label: '支付金额（分）', req: true, def: '100', type: 'Long', num: true },
-        { key: 'gatewayPayType', label: '网关支付类型', req: true, opts: GATEWAY_TYPES, hint: 'cashier=统一收银台；aggregate=聚合扫码一码多付' },
-        { key: 'notifyUrl', label: '异步通知地址', def: '@callbackBase/callback/pay' },
-        { key: 'allocation', label: '分账订单', type: 'Boolean', bool: true },
-        { key: 'description', label: '支付描述' },
-        { key: 'currency', label: '币种', hint: 'ISO 4217，缺省 cny' },
-        { key: 'returnUrl', label: '同步跳转地址' },
-        { key: 'storeNo', label: '门店编号' },
-        { key: 'attach', label: '商户扩展参数' },
-        { key: 'expiredTime', label: '过期时间', hint: 'GMT+8 yyyy-MM-dd HH:mm:ss' },
-        { key: 'extraParam', label: '支付扩展参数(JSON)', area: true },
-        { key: 'goodsDetail', label: '商品明细', rows: GOODS_DETAIL, type: 'List<GoodsDetail>' }
-      ]
-    },
     {
       key: 'signed-ping', group: '自检', name: '签名自检探针', action: '/demo/signed-ping',
       paramClass: 'PingParam', method: 'signed_ping', resultClass: 'PingResult',
@@ -515,10 +516,21 @@
     $('cfgServiceUrl').value = cfg.serviceUrl || '';
     $('cfgMchNo').value = cfg.mchNo || '';
     $('cfgAppId').value = cfg.appId || '';
-    $('cfgPrivateKey').value = '';
-    $('cfgPublicKey').value = '';
-    $('cfgPrivHint').textContent = cfg.privateKeySet ? '已配置（留空保持不变，输入新值可替换）' : '未配置，请粘贴 PKCS#8 PEM 私钥';
-    $('cfgPubHint').textContent = cfg.publicKeySet ? '已配置（留空保持不变，输入新值可替换）' : '未配置，请粘贴 X.509 PEM 公钥';
+    // 已配置时把状态写进框内 placeholder 与彩色 hint——空框 + 灰字小提示容易被误判为「没填」
+    renderKeyField('cfgPrivateKey', 'cfgPrivHint', cfg.privateKeySet,
+      '-----BEGIN PRIVATE KEY-----', '未配置，请粘贴 PKCS#8 PEM 私钥');
+    renderKeyField('cfgPublicKey', 'cfgPubHint', cfg.publicKeySet,
+      '-----BEGIN PUBLIC KEY-----', '未配置，请粘贴 X.509 PEM 公钥');
+  }
+
+  /// 密钥框回显：已配置时段内 placeholder 直接说明状态，hint 变绿加 ✓（空框 + 灰字小提示易被误判为未填）
+  function renderKeyField(boxId, hintId, isSet, emptyPlaceholder, missingText) {
+    var box = $(boxId);
+    var hint = $(hintId);
+    box.value = '';
+    box.placeholder = isSet ? '已配置：留空保持不变，粘贴新值可替换' : emptyPlaceholder;
+    hint.textContent = isSet ? '✓ 已配置（保存于本机浏览器，留空即保持不变）' : missingText;
+    hint.style.color = isSet ? '#67c23a' : '#e6a23c';
   }
 
   function openCfg() {
@@ -578,7 +590,7 @@
     });
   };
 
-  /// 测试连接结果框：追加一行阶段结论（✔/✘ + 编号 + 文本）
+  /// 测试连接结果框：追加一行阶段结论（✔/✘ + 编号 + 文本）；text 在此统一 esc，调用方勿预先转义（否则 & 会二次转义成 &amp;）
   function appendTestLine(stage, ok, text) {
     $('cfgTestBox').style.display = '';
     var div = document.createElement('div');
@@ -600,12 +612,12 @@
     var ok = !!res.success;
     if (ok) {
       var d = res.data || {};
-      appendTestLine(2, true, '签名链路可用（' + res.durationMs + ' ms）：商户 ' + esc(d.mchNo || '-')
-        + ' / 应用 ' + esc(d.appId || '-') + (d.appFromDefault ? '（默认应用）' : '')
+      appendTestLine(2, true, '签名链路可用（' + res.durationMs + ' ms）：商户 ' + (d.mchNo || '-')
+        + ' / 应用 ' + (d.appId || '-') + (d.appFromDefault ? '（默认应用）' : '')
         + '，商户私钥与平台配置匹配，可发起真实调用');
       return;
     }
-    appendTestLine(2, false, '[' + res.code + '] ' + esc(res.msg || ''));
+    appendTestLine(2, false, '[' + res.code + '] ' + (res.msg || ''));
     if (res.hint) {
       var h = document.createElement('div');
       h.style.cssText = 'font-size:11px;color:#c0c4cc;margin:2px 0 4px 18px';
@@ -736,7 +748,7 @@
     var box = $('nav');
     box.innerHTML = '';
     var groups = [];
-    INTERFACES.forEach(function (itf) {
+    INTERFACES.filter(function (itf) { return !itf.hidden; }).forEach(function (itf) {
       if (groups.indexOf(itf.group) < 0) { groups.push(itf.group); }
     });
     groups.forEach(function (g) {
@@ -746,7 +758,7 @@
       title.className = 'g-title';
       title.textContent = g;
       wrap.appendChild(title);
-      INTERFACES.filter(function (itf) { return itf.group === g; }).forEach(function (itf) {
+      INTERFACES.filter(function (itf) { return itf.group === g && !itf.hidden; }).forEach(function (itf) {
         var btn = document.createElement('button');
         btn.className = 'nav-item' + (itf.key === state.current.key ? ' active' : '');
         btn.textContent = itf.name;
@@ -1337,7 +1349,7 @@
       var box = $('cbList');
       box.innerHTML = '';
       if (!data.records.length) {
-        box.innerHTML = '<div class="empty">暂无回调，发起支付/退款/转账/分账时将 notifyUrl 指向上方的回调地址，平台通知会实时出现在这里</div>';
+        box.innerHTML = '<div class="empty">暂无回调，发起支付/退款/分账时将 notifyUrl 指向上方的回调地址，平台通知会实时出现在这里</div>';
         return;
       }
       data.records.forEach(function (r) {

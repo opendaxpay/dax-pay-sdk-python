@@ -4,6 +4,8 @@ DaxPay 开放支付平台 Python SDK，封装支付下单、关闭、退款、�
 
 > **适配 DaxPay Open ≥ 1.0** · **Python 3.10+** · Apache-2.0 · 依赖 `cryptography`（RSA 签名），HTTP 走标准库 `urllib`
 
+> **转账能力为实验性功能**：`transfer` / `query_transfer_order` / `sync_transfer_order` 的接口契约可能随后续版本调整，暂不建议用于生产接入；SDK 方法暂不删除，正式开放以版本公告为准。
+
 ## 功能
 
 - RSA 双向签名（SHA256withRSA，`cryptography` PKCS#1 v1.5），自动签名请求 / 验签响应与回调
