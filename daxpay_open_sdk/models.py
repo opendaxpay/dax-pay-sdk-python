@@ -344,6 +344,7 @@ class AllocParam(CommonParam, total=False):
 
     原支付订单须在**下单时声明** `allocation=true`（分账订单），否则通道拒绝分账。
     接收方列表直接传入完整明细（极简模式，接收方绑定由调用方提前在通道侧完成）。
+    `receivers` 与 `groupNo` 二选一。
     """
 
     bizAllocNo: str  # 必填，商户分账单号（幂等键，同一应用下唯一，≤100）
@@ -351,7 +352,24 @@ class AllocParam(CommonParam, total=False):
     bizOrderNo: str  # 二选一，原支付商户业务订单号
     title: str  # 分账标题
     description: str  # 分账描述（≤500）
-    receivers: List[AllocReceiver]  # 必填，接收方列表（至少一个）
+    receivers: List[AllocReceiver]  # 与 groupNo 二选一，按明细分账时必填
+    groupNo: str  # 与 receivers 二选一，分账组编号（按组成员比例折算金额，≤32）
+    finishMode: str  # 分账完结模式：auto（默认，发起即完结）/ manual（多次分账，须另行调用完结接口）
+    attach: str  # 商户扩展参数，回调时原样返回
+    notifyUrl: str  # 异步通知地址
+
+
+class AllocFinishParam(CommonParam, total=False):
+    """分账完结请求参数（契约 6.8.1 节）
+
+    仅多次分账（finishMode=manual）未完结的订单可调用，解冻剩余冻结资金给商户本身。
+    bizAllocNo 为幂等键，与分账单共用同一维度（已有分账单用过的号不可复用，须传新号）。
+    """
+
+    bizAllocNo: str  # 必填，商户分账单号（幂等键，不可与已有分账单重复，≤100）
+    tradeNo: str  # 二选一，原支付资金交易号（优先）
+    bizOrderNo: str  # 二选一，原支付商户业务订单号
+    description: str  # 完结描述（≤500）
     attach: str  # 商户扩展参数，回调时原样返回
     notifyUrl: str  # 异步通知地址
 

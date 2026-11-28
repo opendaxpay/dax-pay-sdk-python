@@ -8,6 +8,7 @@ from daxpay_open_sdk.config import Config
 from daxpay_open_sdk.errors import DaxPayError, ErrorCode
 from daxpay_open_sdk.models import (
     AllocDetail,
+    AllocFinishParam,
     AllocOrderResult,
     AllocParam,
     AllocQueryParam,
@@ -60,6 +61,7 @@ __version__ = "1.0.0"
 
 __all__ = [
     "AllocDetail",
+    "AllocFinishParam",
     "AllocOrderResult",
     "AllocParam",
     "AllocQueryParam",

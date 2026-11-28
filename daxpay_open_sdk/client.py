@@ -16,6 +16,7 @@ from typing import Any, Callable, Dict, Optional
 from daxpay_open_sdk.config import Config
 from daxpay_open_sdk.errors import DaxPayError, ErrorCode
 from daxpay_open_sdk.models import (
+    AllocFinishParam,
     AllocParam,
     AllocQueryParam,
     AllocSyncParam,
@@ -265,6 +266,10 @@ class DaxPayClient:
     def alloc(self, param: AllocParam) -> DaxResult:
         """分账 — POST /unipay/alloc（原支付单须下单时声明 allocation=true）"""
         return self.execute("/unipay/alloc", dict(param))
+
+    def finish_alloc_order(self, param: AllocFinishParam) -> DaxResult:
+        """分账完结 — POST /unipay/alloc-finish（解冻剩余冻结资金，仅多次分账未完结订单可调用）"""
+        return self.execute("/unipay/alloc-finish", dict(param))
 
     def query_alloc_order(self, param: AllocQueryParam) -> DaxResult:
         """查询分账订单 — POST /unipay/query/alloc-order（仅查本地单，不调通道）"""
